@@ -1,6 +1,5 @@
 # vecgrep-enforced
 
-[![tests](https://github.com/PoweredByAndrox/vecgrep-enforced/actions/workflows/tests.yml/badge.svg)](https://github.com/PoweredByAndrox/vecgrep-enforced/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Code search for Claude Code that the agent cannot walk around.
@@ -211,7 +210,7 @@ The cloud providers (`openai`, `voyage`, `gemini`) send code chunks to those ser
   say so.
 - In JavaScript, TypeScript, Go and Rust the graph holds plain calls `f()` only, not `a.f()`. For Ruby, Swift and Kotlin it
   holds none. `find_references` still lists every use.
-- Developed on Windows. Linux is covered by the test suite; macOS is untested.
+- Developed and tested on Windows. Linux and macOS are untested.
 
 ## Development
 
