@@ -1,0 +1,14 @@
+{
+  "roots": [
+    "C:/code/my-app",
+    "C:/code/my-api"
+  ],
+  "aliases": {},
+  "strict": true,
+  "port": 8795,
+  "max_indexed_bytes": 2097152,
+  "trusted_scripts": [],
+  "extra_message": "",
+  "server_command": "C:/tools/vecgrep/serve.cmd",
+  "server_wait_seconds": 60
+}

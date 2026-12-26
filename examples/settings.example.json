@@ -1,0 +1,37 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -I \"C:/tools/vecgrep/hooks/vecgrep_server_ensure.py\"",
+            "timeout": 100
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Grep|Glob|Bash|PowerShell|mcp__plugin_context-mode_context-mode__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -I \"C:/tools/vecgrep/hooks/vecgrep_search_guard.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__vecgrep__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -I \"C:/tools/vecgrep/hooks/vecgrep_root_guard.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

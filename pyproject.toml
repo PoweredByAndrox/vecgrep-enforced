@@ -1,0 +1,53 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "vecgrep-enforced"
+version = "2.1.0"
+description = "A VecGrep fork for Claude Code: semantic, exact and symbol-level code search over MCP, plus hooks that stop agents from falling back to grep"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12,<3.13"
+authors = [{ name = "iamvirul (upstream VecGrep)" }, { name = "PoweredByAndrox (fork)" }]
+keywords = ["claude", "claude-code", "mcp", "code-search", "embeddings", "semantic-search", "hooks", "tree-sitter"]
+classifiers = [
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = [
+    "fastembed>=0.4.0",
+    "lancedb>=0.30,<1.0",
+    "mcp[cli]>=1.8,<2.0",
+    "networkx>=3.2",
+    "numpy>=1.26",
+    "pyarrow>=14.0",
+    "rich>=13.0",
+    "tree-sitter==0.21.3",
+    "tree-sitter-languages>=1.10,<2.0",
+    "watchdog>=4.0,<5.0",
+]
+
+[project.optional-dependencies]
+torch = ["sentence-transformers>=3.0,<4.0"]
+openai = ["openai>=1.0"]
+voyage = ["voyageai>=0.3.0"]
+gemini = ["google-genai>=1.0"]
+cloud = ["openai>=1.0", "voyageai>=0.3.0", "google-genai>=1.0"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+vecgrep = "vecgrep.server:main"
+vecgrep-dash = "vecgrep.dash:cli"
+
+[project.urls]
+Homepage = "https://github.com/PoweredByAndrox/vecgrep-enforced"
+Upstream = "https://github.com/VecGrep/VecGrep"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/vecgrep"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

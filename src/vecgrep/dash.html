@@ -1,0 +1,979 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>VecGrep</title>
+<style>
+/* Local web view of the shared VecGrep server. No outside resources: it works offline.
+   Rule of this page: live data never disturbs what the user is pointing at, reading or selecting.
+   The states are driven by classes. */
+:root {
+  color-scheme: dark;
+  --font-ui: "Segoe UI", "Bahnschrift", Arial, sans-serif;
+  --font-display: "Bahnschrift", "Segoe UI", Arial, sans-serif;
+  --font-code: "Cascadia Mono", Consolas, monospace;
+  --canvas: #0b1015;
+  --top: #11171d;
+  --rail: #141b22;
+  --main: #0f151b;
+  --detail: #171f27;
+  --surface: #19222b;
+  --surface-raise: #202c36;
+  --surface-hover: #24313b;
+  --selected: #243846;
+  --selected-strong: #2d4657;
+  --code-bg: #0d151d;
+  --border: #2b3641;
+  --border-strong: #41515d;
+  --text: #e9eef2;
+  --muted: #b0beca;
+  --muted-soft: #91a4b1;
+  --text-faint: #95a8b7;
+  --accent: #8bbdf3;
+  --accent-wash: #26425a;
+  --focus: #a4cfff;
+  --good: #83c6a1;
+  --good-surface: #1c382f;
+  --warn: #f3d080;
+  --warn-surface: #3a321e;
+  --error: #f28b8f;
+  --error-surface: #462a30;
+  --tool-search_code: #78b7ff;
+  --tool-hybrid_search: #b2a2ff;
+  --tool-find_uses: #67c8c1;
+  --tool-search_graph: #f0a97e;
+  --tool-graph_neighbors: #e69cc9;
+  --tool-get_index_status: #a8c989;
+  --top-h: 78px;
+  --sidebar-w: 310px;
+  --detail-w: 43vw;
+  --pad-1: 4px;
+  --pad-2: 8px;
+  --pad-3: 12px;
+  --pad-4: 16px;
+  --pad-5: 20px;
+  --pad-6: 24px;
+  --radius-1: 3px;
+  --radius-2: 5px;
+  --line-regular: 1.45;
+  --base-font: 12px;
+  --row-h: 38px;
+  --chart-h: 175px;
+  --transition-short: 120ms;
+  /* All pixel values and tones used below are gathered here for tuning. */
+  --raw-color-fff: #fff;
+  --raw-color-0006: #0006;
+  --raw-color-0008: #0008;
+  --raw-color-000b: #000b;
+  --raw-color-0d141a: #0d141a;
+  --raw-color-111920: #111920;
+  --raw-color-121b23: #121b23;
+  --raw-color-131b22: #131b22;
+  --raw-color-141c23: #141c23;
+  --raw-color-141d24: #141d24;
+  --raw-color-151d24: #151d24;
+  --raw-color-1b252e: #1b252e;
+  --raw-color-1b2a34: #1b2a34;
+  --raw-color-1d2931: #1d2931;
+  --raw-color-1d2933: #1d2933;
+  --raw-color-1d2c38: #1d2c38;
+  --raw-color-25303a: #25303a;
+  --raw-color-25313a: #25313a;
+  --raw-color-253b35: #253b35;
+  --raw-color-263440: #263440;
+  --raw-color-27343d: #27343d;
+  --raw-color-2b3640: #2b3640;
+  --raw-color-2d3c48: #2d3c48;
+  --raw-color-34424a: #34424a;
+  --raw-color-35434d: #35434d;
+  --raw-color-38242b: #38242b;
+  --raw-color-3a5263: #3a5263;
+  --raw-color-3e505d: #3e505d;
+  --raw-color-405160: #405160;
+  --raw-color-405767: #405767;
+  --raw-color-41525e: #41525e;
+  --raw-color-435363: #435363;
+  --raw-color-45545a: #45545a;
+  --raw-color-493e32: #493e32;
+  --raw-color-4d4834: #4d4834;
+  --raw-color-52606d: #52606d;
+  --raw-color-526a7a: #526a7a;
+  --raw-color-593239: #593239;
+  --raw-color-6e8293: #6e8293;
+  --raw-color-6e8ca0: #6e8ca0;
+  --raw-color-718394: #718394;
+  --raw-color-785055: #785055;
+  --raw-color-7c91a0: #7c91a0;
+  --raw-color-7e9dc4: #7e9dc4;
+  --raw-color-82b9ed: #82b9ed;
+  --raw-color-89b9d9: #89b9d9;
+  --raw-color-8fa6b7: #8fa6b7;
+  --raw-color-93bbb0: #93bbb0;
+  --raw-color-986066: #986066;
+  --raw-color-ab9cf5: #ab9cf5;
+  --raw-color-b4ca8a: #b4ca8a;
+  --raw-color-b7a37d: #b7a37d;
+  --raw-color-b9a9ee: #b9a9ee;
+  --raw-color-b9d9c9: #b9d9c9;
+  --raw-color-c9d5e0: #c9d5e0;
+  --raw-color-cbad73: #cbad73;
+  --raw-color-e2edf5: #e2edf5;
+  --raw-color-e8d7a7: #e8d7a7;
+  --raw-color-e9c5c7: #e9c5c7;
+  --raw-color-f7c6c6: #f7c6c6;
+  --raw-color-ffe5b0: #ffe5b0;
+  --raw-color-fff0f0: #fff0f0;
+  --len-1: 1px;
+  --len-2: 2px;
+  --len-3: 3px;
+  --len-4: 4px;
+  --len-5: 5px;
+  --len-6: 6px;
+  --len-7: 7px;
+  --len-8: 8px;
+  --len-9: 9px;
+  --len-10: 10px;
+  --len-11: 11px;
+  --len-10-5: 10.5px;
+  --len-11-5: 11.5px;
+  --ls-negative-055: -0.55px;
+  --ls-negative-035: -0.35px;
+  --len-12: 12px;
+  --len-13: 13px;
+  --len-14: 14px;
+  --len-15: 15px;
+  --len-16: 16px;
+  --len-17: 17px;
+  --len-18: 18px;
+  --len-19: 19px;
+  --len-20: 20px;
+  --len-21: 21px;
+  --len-22: 22px;
+  --len-23: 23px;
+  --len-24: 24px;
+  --len-25: 25px;
+  --len-26: 26px;
+  --len-28: 28px;
+  --len-29: 29px;
+  --len-30: 30px;
+  --len-31: 31px;
+  --len-32: 32px;
+  --len-34: 34px;
+  --len-35: 35px;
+  --len-37: 37px;
+  --len-38: 38px;
+  --len-39: 39px;
+  --len-40: 40px;
+  --len-42: 42px;
+  --len-43: 43px;
+  --len-45: 45px;
+  --len-46: 46px;
+  --len-48: 48px;
+  --len-49: 49px;
+  --len-50: 50px;
+  --len-55: 55px;
+  --len-60: 60px;
+  --len-61: 61px;
+  --len-63: 63px;
+  --len-65: 65px;
+  --len-66: 66px;
+  --len-67: 67px;
+  --len-74: 74px;
+  --len-87: 87px;
+  --len-90: 90px;
+  --len-91: 91px;
+  --len-95: 95px;
+  --len-99: 99px;
+  --len-100: 100px;
+  --len-106: 106px;
+  --len-112: 112px;
+  --len-114: 114px;
+  --len-120: 120px;
+  --len-121: 121px;
+  --len-122: 122px;
+  --len-126: 126px;
+  --len-130: 130px;
+  --len-134: 134px;
+  --len-140: 140px;
+  --len-145: 145px;
+  --len-148: 148px;
+  --len-155: 155px;
+  --len-160: 160px;
+  --len-165: 165px;
+  --len-170: 170px;
+  --len-185: 185px;
+  --len-190: 190px;
+  --len-260: 260px;
+  --len-270: 270px;
+  --len-280: 280px;
+  --len-282: 282px;
+  --len-298: 298px;
+  --len-430: 430px;
+  --len-620: 620px;
+  --len-670: 670px;
+  --len-690: 690px;
+  --len-770: 770px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--canvas);color:var(--text);font-family:var(--font-ui);font-size:var(--base-font);line-height:var(--line-regular)}
+button,input,select,summary,label{font:inherit}
+button{border:0;background:none;color:inherit;cursor:pointer;text-align:left}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,label:focus-visible,textarea:focus-visible{outline:var(--len-2) solid var(--focus);outline-offset:var(--len-2);position:relative;z-index:4}
+::selection{background:var(--selected-strong);color:var(--raw-color-fff)}
+.tabular{font-variant-numeric:tabular-nums lining-nums;font-feature-settings:"tnum" 1}
+.mono{font-family:var(--font-code)}
+.ellipsis{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+.sr-only{position:absolute;width:var(--len-1);height:var(--len-1);overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;clip-path:inset(50%)}
+.icon{font-family:var(--font-code);font-weight:500}
+.icon-button{height:var(--len-29);min-width:var(--len-29);padding:0 var(--len-9);display:inline-flex;align-items:center;justify-content:center;border:var(--len-1) solid var(--border);background:var(--surface);border-radius:var(--radius-1);color:var(--muted);white-space:nowrap}
+.icon-button:hover{background:var(--surface-hover);color:var(--text);border-color:var(--border-strong)}
+.tool-mark{display:inline-block;width:var(--len-7);height:var(--len-7);flex:0 0 var(--len-7);border-radius:var(--len-1);background:var(--accent);vertical-align:middle}
+.tool-search_code{--tool-color:var(--tool-search_code)}.tool-hybrid_search{--tool-color:var(--tool-hybrid_search)}.tool-find_uses{--tool-color:var(--tool-find_uses)}.tool-search_graph{--tool-color:var(--tool-search_graph)}.tool-graph_neighbors{--tool-color:var(--tool-graph_neighbors)}.tool-get_index_status{--tool-color:var(--tool-get_index_status)}
+.tool-mark.tool-search_code,.tool-mark.tool-hybrid_search,.tool-mark.tool-find_uses,.tool-mark.tool-search_graph,.tool-mark.tool-graph_neighbors,.tool-mark.tool-get_index_status{background:var(--tool-color)}
+.topbar{height:var(--top-h);background:var(--top);border-bottom:var(--len-1) solid var(--border);display:flex;align-items:stretch;padding:0 var(--pad-5);gap:var(--pad-5);min-width:0}
+.brand{display:flex;align-items:center;flex:0 0 var(--sidebar-w);gap:var(--len-13);min-width:0}
+.brand-mark{width:var(--len-28);height:var(--len-29);border:var(--len-1) solid var(--raw-color-526a7a);background:var(--raw-color-1b2a34);display:grid;grid-template-columns:repeat(3,1fr);gap:var(--len-3);padding:var(--len-6);align-items:end}
+.brand-mark i{width:100%;display:block;background:var(--accent)}
+.brand-mark i:nth-child(1){height:50%}.brand-mark i:nth-child(2){height:100%}.brand-mark i:nth-child(3){height:70%}
+.brand-word{font-family:var(--font-display);font-size:var(--len-23);letter-spacing:var(--ls-negative-055);line-height:1;font-weight:700}.brand-word span{color:var(--accent)}
+.brand-description{font-size:var(--len-11);color:var(--muted);margin-top:var(--len-5);white-space:nowrap}
+.server-presence{display:flex;align-items:center;min-width:var(--len-170);gap:var(--len-10);border-right:var(--len-1) solid var(--border);padding-right:var(--pad-5)}
+.presence-dot{width:var(--len-8);height:var(--len-8);border-radius:50%;background:var(--good);box-shadow:0 0 0 var(--len-3) var(--raw-color-253b35);flex:none}
+.presence-title{font-size:var(--len-13);font-weight:650}.presence-meta{font-size:var(--len-11);color:var(--muted);margin-top:var(--len-2)}
+.top-metrics{display:flex;align-items:stretch;justify-content:flex-end;flex:1;min-width:0;gap:0}
+.top-metric{padding:var(--len-15) var(--len-17);min-width:var(--len-114);border-right:var(--len-1) solid var(--border);display:flex;justify-content:center;flex-direction:column}
+.top-metric:last-child{border-right:0;padding-right:0;min-width:var(--len-148)}
+.top-metric-label{color:var(--muted-soft);font-size:var(--len-11);white-space:nowrap;margin-bottom:var(--len-4)}
+.top-metric-value{font-family:var(--font-display);font-size:var(--len-21);letter-spacing:var(--ls-negative-035);line-height:1.15;white-space:nowrap;font-weight:550}
+.top-metric-value small{font-size:var(--len-12);color:var(--muted);font-weight:400;letter-spacing:0}
+.top-metric-value.negative{color:var(--error)}
+.workspace{display:grid;grid-template-columns:var(--sidebar-w) minmax(0,1fr) var(--detail-w);height:calc(100vh - var(--top-h));min-height:var(--len-620);width:100%;overflow:hidden}
+.sidebar,.center,.detail-pane{min-width:0;overflow-y:auto;overflow-x:hidden;scrollbar-color:var(--raw-color-435363) transparent;scrollbar-width:thin}
+.sidebar{background:var(--rail);border-right:var(--len-1) solid var(--border)}
+.center{background:var(--main);display:flex;flex-direction:column}
+.detail-pane{background:var(--detail);border-left:var(--len-1) solid var(--border-strong);position:relative}
+.sidebar-group{padding:var(--len-20) var(--len-15) var(--len-18);border-bottom:var(--len-1) solid var(--border)}
+.section-kicker{color:var(--muted);font-size:var(--len-12);font-weight:650;display:flex;align-items:center;justify-content:space-between;margin:0 0 var(--len-13)}
+.kicker-sub{font-size:var(--len-11);font-weight:400;color:var(--text-faint)}
+.index-summary{background:var(--good-surface);border-left:var(--len-3) solid var(--good);padding:var(--len-11) var(--len-11) var(--len-11) var(--len-12);display:flex;align-items:start;gap:var(--len-10)}
+.index-icon{font-weight:700;color:var(--good);font-size:var(--len-15);line-height:1.2}
+.index-title{font-weight:650;font-size:var(--len-12);color:var(--text)}
+.index-sub{color:var(--raw-color-b9d9c9);font-size:var(--len-11);margin-top:var(--len-4)}
+.index-running{display:none;background:var(--warn-surface);border-left-color:var(--warn)}
+.index-running .index-icon{color:var(--warn)}.index-running .index-sub{color:var(--raw-color-e8d7a7)}
+.small-progress{height:var(--len-5);background:var(--raw-color-4d4834);margin-top:var(--len-9);width:100%}
+.small-progress>span{display:block;height:100%;width:var(--progress);background:var(--warn)}
+.index-job{padding:var(--len-10) var(--len-11);background:var(--surface);border:var(--len-1) solid var(--border);border-top:0}
+.index-job-line{display:flex;justify-content:space-between;gap:var(--len-10)}.index-job-label{font-family:var(--font-code);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.index-job-muted{font-size:var(--len-11);color:var(--muted);margin-top:var(--len-4)}
+.index-meta{margin-top:var(--len-14);display:grid;gap:var(--len-8)}.index-meta-row{display:flex;justify-content:space-between;align-items:center;gap:var(--len-10);color:var(--muted)}.index-meta-row strong{font-size:var(--len-11);color:var(--text);font-weight:550;white-space:nowrap}
+.meta-chevron{color:var(--text-faint);font-size:var(--len-14);margin-left:var(--len-5)}
+.storage-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--len-10);margin-bottom:var(--len-6)}
+.storage-big{font-family:var(--font-display);font-size:var(--len-25);line-height:1.15;font-weight:550}.storage-big small{font-size:var(--len-13);color:var(--muted)}
+.storage-label{color:var(--muted);font-size:var(--len-11)}
+.disk-labels{display:flex;justify-content:space-between;color:var(--muted);font-size:var(--len-11);margin:var(--len-13) 0 var(--len-6);gap:var(--len-8)}.disk-labels b{color:var(--text);font-weight:550;white-space:nowrap}
+.disk-bar{height:var(--len-8);background:var(--raw-color-27343d);position:relative;overflow:hidden;border:var(--len-1) solid var(--raw-color-45545a)}.disk-used{width:86.84%;height:100%;background:var(--raw-color-b7a37d)}
+.disk-detail{display:flex;justify-content:space-between;color:var(--text-faint);font-size:var(--len-11);margin-top:var(--len-5)}.disk-gain{padding-top:var(--len-11);margin-top:var(--len-13);border-top:var(--len-1) solid var(--border);font-size:var(--len-11);color:var(--muted)}.disk-gain b{font-weight:550;color:var(--good)}
+.roots-header{padding:var(--len-18) var(--len-15) var(--len-7);position:sticky;top:0;background:var(--rail);z-index:2;border-bottom:var(--len-1) solid var(--border)}
+.roots-header .section-kicker{margin-bottom:var(--len-10)}.root-filter{color:var(--muted-soft);font-size:var(--len-11)}
+.root-row{width:100%;display:block;padding:var(--len-10) var(--len-15) var(--len-9);border-bottom:var(--len-1) solid var(--raw-color-25313a);position:relative;min-height:var(--len-60)}
+.root-row::before{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--len-3);background:transparent}
+.root-row:hover{background:var(--surface-hover)}.root-row.is-selected{background:var(--selected)}.root-row.is-selected::before{background:var(--accent)}
+.root-row-top,.root-row-bottom{display:flex;align-items:center;gap:var(--len-7);min-width:0}
+.root-icon{color:var(--muted-soft);font-size:var(--len-12)}.root-name{font-family:var(--font-code);font-size:var(--len-11);color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.root-row-bottom{justify-content:space-between;color:var(--muted);margin:var(--len-5) 0 var(--len-7);font-size:var(--len-10-5)}
+.root-mini-state{font-size:var(--len-10);color:var(--accent);background:var(--accent-wash);padding:var(--len-1) var(--len-5);white-space:nowrap}
+.root-mini-state--warning{color:var(--warn);background:var(--warn-surface)}.root-mini-state--error{color:var(--error);background:var(--error-surface)}
+.root-meter{display:block;height:var(--len-2);background:var(--raw-color-34424a);width:100%}.root-meter>span{display:block;height:100%;width:var(--meter);background:var(--raw-color-6e8ca0)}.root-row.is-selected .root-meter>span{background:var(--accent)}
+.center-chart{padding:var(--len-18) var(--len-20) var(--len-13);border-bottom:var(--len-1) solid var(--border);flex:none}
+.chart-header{display:flex;align-items:start;justify-content:space-between;gap:var(--len-12);margin-bottom:var(--len-12)}
+.chart-title{font-family:var(--font-display);font-size:var(--len-17);line-height:1.15;font-weight:600;margin:0}
+.chart-sub{color:var(--muted);font-size:var(--len-11);margin-top:var(--len-5)}
+.chart-hint{background:var(--surface);border:var(--len-1) solid var(--border);color:var(--muted);white-space:nowrap;padding:var(--len-5) var(--len-8);font-size:var(--len-11)}
+.chart-area{height:var(--chart-h);display:flex;position:relative;gap:var(--len-9);padding-bottom:var(--len-19)}
+.y-axis{width:var(--len-31);flex:0 0 var(--len-31);position:relative;color:var(--muted-soft);font-family:var(--font-code);font-size:var(--len-10)}
+.y-axis-label{position:absolute;right:0;transform:translateY(50%)}
+.y-axis-label:nth-child(1){bottom:100%;transform:translateY(30%)}
+.y-axis-label:nth-child(2){bottom:75%}.y-axis-label:nth-child(3){bottom:50%}.y-axis-label:nth-child(4){bottom:25%}.y-axis-label:nth-child(5){bottom:0}
+.plot{position:relative;flex:1;min-width:0;border-bottom:var(--len-1) solid var(--raw-color-718394);background:repeating-linear-gradient(to top,transparent 0,transparent calc(25% - var(--len-1)),var(--raw-color-35434d) calc(25% - var(--len-1)),var(--raw-color-35434d) 25%)}
+.plot::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(to right,transparent 0,transparent calc(25% - var(--len-1)),var(--raw-color-2b3640) calc(25% - var(--len-1)),var(--raw-color-2b3640) 25%);opacity:.65}
+.bars{position:absolute;inset:0;display:grid;grid-template-columns:repeat(200,minmax(0,1fr));gap:var(--len-1);align-items:end}
+.bar{display:block;min-width:0;padding:0;width:100%;height:var(--bar-h);background:var(--tool-color);opacity:.82;z-index:1;border:0;outline-offset:var(--len-3);position:relative}
+.bar:hover,.bar:focus-visible,.bar-selected{opacity:1;filter:brightness(1.2);z-index:5}
+.bar-selected{box-shadow:0 0 0 var(--len-1) var(--raw-color-e2edf5)}
+.bar-error{background:var(--error);opacity:1}
+.x-axis{position:absolute;left:var(--len-40);right:0;bottom:0;display:flex;justify-content:space-between;color:var(--muted-soft);font-size:var(--len-10);font-family:var(--font-code)}
+.chart-legend{display:flex;flex-wrap:wrap;align-items:center;gap:var(--len-5) var(--len-15);margin:var(--len-11) 0 0 var(--len-40);color:var(--muted);font-family:var(--font-code);font-size:var(--len-10)}
+.chart-legend span{display:inline-flex;align-items:center;gap:var(--len-6);white-space:nowrap}
+.legend-error .tool-mark{background:var(--error)}
+.chart-empty{display:none;position:absolute;inset:0;background:var(--main);align-items:center;justify-content:center;color:var(--muted)}
+.tabs-bar{display:flex;justify-content:space-between;align-items:center;border-bottom:var(--len-1) solid var(--border);min-height:var(--len-46);gap:var(--len-10);padding:0 var(--len-20);flex:none}
+.tabs{display:flex;align-items:stretch;height:var(--len-45);gap:var(--len-20)}
+.tab{display:flex;align-items:center;padding:0 var(--len-1);border-bottom:var(--len-2) solid transparent;color:var(--muted);font-weight:550;cursor:pointer;white-space:nowrap}
+.tab:hover{color:var(--text)}
+.tabs-context{color:var(--text-faint);font-size:var(--len-11);white-space:nowrap}
+.tab-pane{display:none;flex:1;min-height:0}
+.filters{padding:var(--len-12) var(--len-16);display:flex;flex-wrap:wrap;align-items:center;gap:var(--len-7);border-bottom:var(--len-1) solid var(--border);background:var(--raw-color-131b22);flex:none}
+.filter-input,.filter-select{background:var(--raw-color-0d141a);border:var(--len-1) solid var(--border-strong);border-radius:var(--radius-1);color:var(--text);height:var(--len-31);outline:0;min-width:0}
+.filter-input{padding:0 var(--len-10) 0 var(--len-30);width:var(--len-190);flex:1 1 var(--len-130);max-width:var(--len-260)}
+.filter-input::placeholder{color:var(--muted-soft)}
+.search-holder{position:relative;display:flex;flex:1 1 var(--len-140);max-width:var(--len-260);min-width:var(--len-120)}
+.search-holder .filter-input{width:100%;max-width:none}.search-holder::before{content:"⌕";font-size:var(--len-19);color:var(--muted-soft);position:absolute;left:var(--len-10);top:var(--len-1)}
+.filter-select{padding:0 var(--len-24) 0 var(--len-9);max-width:var(--len-145);flex:0 1 auto;color:var(--muted)}
+.filter-chip{display:inline-flex;gap:var(--len-6);align-items:center;height:var(--len-31);padding:0 var(--len-9);border:var(--len-1) solid var(--border);background:var(--surface);color:var(--muted);border-radius:var(--radius-1);white-space:nowrap;cursor:pointer}
+.filter-chip:hover{background:var(--surface-hover);color:var(--text)}.filter-chip input{accent-color:var(--accent);width:var(--len-13);height:var(--len-13);margin:0}
+.filter-status{display:flex;align-items:center;gap:var(--len-12);min-height:var(--len-35);padding:var(--len-7) var(--len-16);color:var(--muted);border-bottom:var(--len-1) solid var(--border);background:var(--main);flex-wrap:wrap;flex:none}
+.busy-icon{width:var(--len-6);height:var(--len-6);border-radius:50%;background:var(--accent);display:inline-block;margin-right:var(--len-2)}
+.busy-note{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:var(--len-270)}
+.status-action{font-size:var(--len-11);color:var(--accent);padding:0}.status-action:hover{text-decoration:underline}
+.status-action.novel{margin-left:auto}
+.status-spacer{flex:1}
+.status-count{color:var(--muted-soft);font-size:var(--len-11);white-space:nowrap}
+.request-list{min-height:0;flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--raw-color-3e505d) transparent}
+.table-header,.request-row{display:grid;grid-template-columns:var(--len-63) var(--len-95) minmax(var(--len-66),.9fr) var(--len-43) var(--len-66) var(--len-37) var(--len-46) minmax(var(--len-90),1.25fr);column-gap:var(--len-7);align-items:center;padding:0 var(--len-12);min-width:0}
+.table-header{position:sticky;top:0;z-index:3;height:var(--len-34);background:var(--raw-color-1b252e);color:var(--muted);border-bottom:var(--len-1) solid var(--border-strong);font-size:var(--len-10-5)}
+.table-header button{color:inherit;padding:0;white-space:nowrap;font-size:var(--len-10-5)}.table-header button:hover{color:var(--text)}
+.table-header button::after{content:" ↕";color:var(--text-faint);font-size:var(--len-10)}.table-header button.sorted::after{content:" ↓";color:var(--accent)}
+.request-row{width:100%;height:var(--row-h);border-bottom:var(--len-1) solid var(--raw-color-25303a);font-size:var(--len-11-5);background:var(--main);position:relative}
+.request-row:nth-of-type(2n+1){background:var(--raw-color-111920)}
+.request-row:hover{background:var(--surface-hover)}.request-row.is-selected{background:var(--selected)}
+.request-row.is-selected::before{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--len-3);background:var(--accent)}
+.request-row .cell{display:flex;align-items:center;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.request-row .cell.ellipsis{display:block}
+.request-row .tool{gap:var(--len-6)}.request-row .tool>.ellipsis{display:block;min-width:0}
+.request-row .time{color:var(--muted)}.request-row .root-cell{color:var(--muted)}.request-row .sec{font-weight:550}
+.request-row .slow-warning{color:var(--warn)}.request-row .slow-error{color:var(--error)}
+.request-row .count,.request-row .token{color:var(--muted)}.request-row .query{color:var(--text)}
+.request-row.is-error .query{color:var(--error)}.error-icon{display:inline-block;background:var(--error-surface);padding:0 var(--len-5);margin-right:var(--len-5);color:var(--error);font-weight:700}
+.request-footer{flex:none;display:flex;align-items:center;justify-content:space-between;gap:var(--len-14);border-top:var(--len-1) solid var(--border);padding:var(--len-9) var(--len-16);color:var(--muted-soft);font-size:var(--len-11)}
+.empty-results{display:none;align-items:center;justify-content:center;text-align:center;flex-direction:column;min-height:var(--len-280);flex:1;padding:var(--len-34)}
+.empty-mark{width:var(--len-40);height:var(--len-40);border:var(--len-1) solid var(--border-strong);display:flex;justify-content:center;align-items:center;color:var(--text-faint);font-size:var(--len-22);margin-bottom:var(--len-16)}
+.empty-results h3{font-weight:600;margin:0 0 var(--len-7);font-size:var(--len-16)}.empty-results p{max-width:var(--len-260);color:var(--muted);margin:0}
+.empty-filtered{display:none}
+.detail-resize-hint{height:var(--len-60);width:var(--len-6);position:fixed;top:46%;margin-left:-4px;z-index:8;background:var(--raw-color-41525e);border:var(--len-2) solid var(--detail);border-radius:var(--len-5);cursor:col-resize}
+.detail-top{padding:var(--len-16) var(--len-20) var(--len-14);border-bottom:var(--len-1) solid var(--border);position:sticky;top:0;z-index:4;background:var(--detail)}
+.detail-topline{display:flex;align-items:start;justify-content:space-between;gap:var(--len-9)}
+.detail-heading{min-width:0;flex:1}
+.detail-tool{display:inline-flex;align-items:center;gap:var(--len-8);font-family:var(--font-code);font-size:var(--len-13);font-weight:650}
+.detail-root{margin-top:var(--len-5);color:var(--muted);font-size:var(--len-11);font-family:var(--font-code);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.detail-actions{display:flex;gap:var(--len-5);flex:none}
+.detail-shortcut{font-size:var(--len-10);color:var(--text-faint);margin-top:var(--len-12)}
+.detail-shortcut kbd{font-family:var(--font-code);font-size:var(--len-10);border:var(--len-1) solid var(--border-strong);border-radius:var(--len-2);padding:var(--len-1) var(--len-4);color:var(--muted)}
+.detail-section{padding:var(--len-18) var(--len-20);border-bottom:var(--len-1) solid var(--border)}
+.detail-label{font-size:var(--len-11);color:var(--muted);margin-bottom:var(--len-8);display:flex;align-items:center;justify-content:space-between;gap:var(--len-8)}
+.detail-query{font-family:var(--font-display);font-size:var(--len-17);font-weight:500;line-height:1.35;margin:0 0 var(--len-12);overflow-wrap:anywhere}
+.inline-action{color:var(--accent);background:transparent;padding:0;font-size:var(--len-11);white-space:nowrap}
+.inline-action:hover{text-decoration:underline}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--len-16) var(--len-10);margin:0}
+.fact-label{display:block;font-size:var(--len-10-5);color:var(--muted);margin-bottom:var(--len-4)}
+.fact-value{display:block;font-size:var(--len-14);color:var(--text);font-family:var(--font-display);font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fact-value-small{font-size:var(--len-12)}.fact-value.highlight{color:var(--warn)}
+.breakdown-title{display:flex;align-items:baseline;justify-content:space-between;gap:var(--len-10)}
+.breakdown-title strong{font-size:var(--len-12);font-weight:650}.breakdown-title span{color:var(--muted);font-size:var(--len-11)}
+.duration-bar{height:var(--len-16);display:flex;overflow:hidden;margin:var(--len-12) 0 var(--len-12);background:var(--code-bg);border:var(--len-1) solid var(--raw-color-52606d);gap:var(--len-2)}
+.duration-bar i{display:block;height:100%;min-width:var(--len-2)}
+.duration-bar i:nth-child(1){width:6.34%;background:var(--raw-color-6e8293)}.duration-bar i:nth-child(2){width:23.24%;background:var(--raw-color-7e9dc4)}.duration-bar i:nth-child(3){width:59.16%;background:var(--raw-color-b9a9ee)}.duration-bar i:nth-child(4){width:11.27%;background:var(--raw-color-93bbb0)}
+.duration-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--len-6) var(--len-10)}
+.duration-key{display:flex;align-items:baseline;gap:var(--len-7);font-size:var(--len-11);color:var(--muted);min-width:0}
+.duration-key i{width:var(--len-7);height:var(--len-7);flex:0 0 var(--len-7);background:var(--raw-color-6e8293)}
+.duration-key:nth-child(2) i{background:var(--raw-color-7e9dc4)}.duration-key:nth-child(3) i{background:var(--raw-color-b9a9ee)}.duration-key:nth-child(4) i{background:var(--raw-color-93bbb0)}
+.duration-key span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.duration-key strong{color:var(--text);font-weight:550;margin-left:auto;white-space:nowrap}
+.results-heading{display:flex;align-items:baseline;justify-content:space-between;gap:var(--len-10);margin-bottom:var(--len-13)}
+.results-heading h3{font-size:var(--len-13);font-weight:650;margin:0}.results-actions{display:flex;gap:var(--len-11)}
+.result-item{border:var(--len-1) solid var(--border);margin-top:var(--len-8);background:var(--raw-color-121b23)}
+.result-item[open]{border-color:var(--raw-color-405160)}
+.result-item summary{list-style:none;padding:var(--len-11) var(--len-13);cursor:pointer;display:flex;align-items:start;gap:var(--len-9);position:relative}
+.result-item summary::-webkit-details-marker{display:none}
+.result-caret{font-size:var(--len-10);color:var(--muted);transition:transform var(--transition-short);margin-top:var(--len-2);flex:none}
+.result-item[open] .result-caret{transform:rotate(90deg)}
+.result-pathblock{flex:1;min-width:0}
+.result-path{display:block;font-family:var(--font-code);font-size:var(--len-11);overflow-wrap:anywhere;color:var(--accent);line-height:1.55}
+.result-score{display:block;color:var(--muted);font-size:var(--len-10-5);margin-top:var(--len-4)}
+.result-copy{border:var(--len-1) solid var(--border);color:var(--muted);font-size:var(--len-10);padding:var(--len-3) var(--len-6);white-space:nowrap}
+.result-copy:hover{color:var(--text);background:var(--surface-hover)}
+.code-sample{padding:var(--len-9) 0 var(--len-11);margin:0;border-top:var(--len-1) solid var(--border);background:var(--code-bg);font-family:var(--font-code);font-size:var(--len-11);line-height:1.8;overflow-x:auto;color:var(--raw-color-c9d5e0);scrollbar-width:thin}
+.code-line{display:flex;width:max-content;min-width:100%;padding-right:var(--len-10)}
+.code-number{width:var(--len-48);flex:0 0 var(--len-48);color:var(--raw-color-7c91a0);user-select:none;text-align:right;padding-right:var(--len-12);border-right:var(--len-1) solid var(--raw-color-2d3c48);margin-right:var(--len-12)}
+.code-src{white-space:pre}.code-keyword{color:var(--raw-color-ab9cf5)}.code-type{color:var(--raw-color-82b9ed)}.code-string{color:var(--raw-color-b4ca8a)}.code-match{background:var(--raw-color-493e32);color:var(--raw-color-ffe5b0);border-bottom:var(--len-1) solid var(--raw-color-cbad73)}
+.fold-section{border-bottom:var(--len-1) solid var(--border)}
+.fold-section summary{list-style:none;cursor:pointer;padding:var(--len-14) var(--len-20);font-size:var(--len-12);font-weight:550;display:flex;align-items:center;gap:var(--len-8)}
+.fold-section summary::-webkit-details-marker{display:none}.fold-section summary::before{content:"▸";font-size:var(--len-10);color:var(--muted)}.fold-section[open] summary::before{content:"▾"}
+.fold-body{padding:0 var(--len-20) var(--len-16);font-family:var(--font-code);font-size:var(--len-11);color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+.detail-alt{display:none;padding:var(--len-20)}.detail-alt-head{display:flex;align-items:center;gap:var(--len-10);margin-bottom:var(--len-9);font-size:var(--len-13);font-weight:600}.detail-alt-head span{font-size:var(--len-17)}
+.detail-alt p{color:var(--muted);font-size:var(--len-12);margin:0 0 var(--len-13)}
+.detail-alt.loading{background:var(--raw-color-1d2c38);margin:var(--len-16);border:var(--len-1) solid var(--raw-color-3a5263)}.detail-alt.error{background:var(--error-surface);margin:var(--len-16);border:var(--len-1) solid var(--raw-color-785055)}.detail-alt.removed{background:var(--surface);margin:var(--len-16);border:var(--len-1) solid var(--border-strong)}
+.skeleton{height:var(--len-10);background:var(--raw-color-405767);max-width:82%;margin:var(--len-9) 0}.skeleton:nth-child(2){max-width:57%}.skeleton:nth-child(3){max-width:69%}
+.tools-scroll,.log-scroll{overflow:auto;min-width:0;flex:1;scrollbar-width:thin;scrollbar-color:var(--raw-color-435363) transparent}
+.tools-content{padding:var(--len-20)}.subsection-title{font-family:var(--font-display);font-size:var(--len-16);font-weight:600;margin:0 0 var(--len-5)}.subsection-sub{font-size:var(--len-11);color:var(--muted);margin-bottom:var(--len-14)}
+.stats-table{width:100%;border-collapse:collapse;table-layout:auto;text-align:left;font-size:var(--len-11-5)}
+.stats-table th{background:var(--raw-color-1b252e);color:var(--muted);font-size:var(--len-10-5);font-weight:550;padding:var(--len-11) var(--len-10);border-bottom:var(--len-1) solid var(--border-strong);white-space:nowrap}
+.stats-table td{padding:var(--len-12) var(--len-10);border-bottom:var(--len-1) solid var(--border);color:var(--text);white-space:nowrap}
+.stats-table tr:nth-child(even) td{background:var(--raw-color-151d24)}.stats-table tbody tr:hover td{background:var(--surface-hover)}
+.stats-table .tool-label{display:inline-flex;align-items:center;gap:var(--len-8);font-family:var(--font-code);font-size:var(--len-11)}
+.stats-table td:not(:first-child),.stats-table th:not(:first-child){text-align:right}
+.stats-table td:nth-child(3){color:var(--error)}
+.stats-box{border:var(--len-1) solid var(--border);overflow-x:auto;max-width:100%;margin-bottom:var(--len-26);scrollbar-width:thin}
+.folder-table th:first-child,.folder-table td:first-child{text-align:left}.folder-table td:nth-child(2),.folder-table th:nth-child(2){text-align:left}.folder-table td:last-child,.folder-table th:last-child{text-align:left}
+.folder-table td.path{color:var(--muted);font-family:var(--font-code);overflow-wrap:anywhere;white-space:normal}
+.table-summary{border-top:var(--len-1) solid var(--border);padding:var(--len-10) var(--len-12);color:var(--muted);font-size:var(--len-11);background:var(--raw-color-141d24)}
+.log-toolbar{display:flex;align-items:center;justify-content:space-between;gap:var(--len-15);padding:var(--len-12) var(--len-20);background:var(--raw-color-141c23);border-bottom:var(--len-1) solid var(--border);flex:none}
+.log-toolbar label{display:flex;align-items:center;gap:var(--len-7);color:var(--muted);cursor:pointer}
+.log-toolbar input{accent-color:var(--accent)}
+.log-rows{padding:var(--len-12) var(--len-20);min-width:max-content;font:var(--len-11)/2 var(--font-code);color:var(--muted)}
+.log-line{white-space:pre;display:flex;gap:var(--len-14);border-bottom:var(--len-1) solid var(--raw-color-1d2931);min-height:var(--len-26)}
+.log-time{color:var(--raw-color-8fa6b7);width:var(--len-112)}.log-level{width:var(--len-42);color:var(--raw-color-89b9d9)}.log-error{background:var(--raw-color-38242b);color:var(--raw-color-f7c6c6)}.log-error .log-level{color:var(--error)}
+.log-warn .log-level{color:var(--warn)}.log-walk{display:none;color:var(--text-faint)}
+.offline-band{display:none;position:absolute;top:var(--top-h);left:0;right:0;z-index:15;background:var(--raw-color-593239);border-bottom:var(--len-1) solid var(--raw-color-986066);color:var(--raw-color-fff0f0);padding:var(--len-10) var(--len-23);font-size:var(--len-12);font-weight:550;box-shadow:0 var(--len-7) var(--len-14) var(--raw-color-0006)}
+.offline-band strong{margin-right:var(--len-8)}.offline-band span{font-weight:400;color:var(--raw-color-e9c5c7)}
+.offline-text{display:none}
+.index-job{display:none}
+@media(max-width:1650px){:root{--sidebar-w:var(--len-298);--detail-w:38vw;--base-font:var(--len-11-5);--chart-h:var(--len-165)}.top-metric{min-width:var(--len-99);padding-left:var(--len-12);padding-right:var(--len-12)}.top-metric:last-child{min-width:var(--len-122)}.brand{gap:var(--len-11)}.center-chart{padding-left:var(--len-15);padding-right:var(--len-15)}.tabs-bar{padding:0 var(--len-15)}.filters{padding-left:var(--len-11);padding-right:var(--len-11)}.table-header,.request-row{grid-template-columns:var(--len-61) var(--len-87) minmax(var(--len-61),.75fr) var(--len-38) var(--len-61) var(--len-32) var(--len-42) minmax(var(--len-74),1fr);gap:var(--len-5);padding-left:var(--len-10);padding-right:var(--len-10)}.request-row{font-size:var(--len-10-5)}.table-header{font-size:var(--len-10)}.table-header button{font-size:var(--len-10)}.root-name{font-size:var(--len-10-5)}.detail-section{padding:var(--len-15) var(--len-17)}.detail-top{padding:var(--len-14) var(--len-17)}.chart-legend{gap:var(--len-5) var(--len-10)}.filters{gap:var(--len-5)}.filter-chip{padding:0 var(--len-5)}.search-holder{max-width:var(--len-155);flex-basis:var(--len-120)}.filter-select{max-width:var(--len-126)}}
+@media(max-width:1350px){.topbar{padding:0 var(--len-14);gap:var(--len-8)}.server-presence{min-width:var(--len-134);padding-right:var(--len-10)}.top-metric{min-width:var(--len-91);padding-left:var(--len-10);padding-right:var(--len-10)}.top-metric-value{font-size:var(--len-18)}.brand-word{font-size:var(--len-21)}.top-metric-label{font-size:var(--len-10)}.brand-description{font-size:var(--len-10)}}
+@media(max-width:1150px){:root{--sidebar-w:var(--len-282);--chart-h:var(--len-160)}.workspace{grid-template-columns:var(--sidebar-w) minmax(0,1fr)}.detail-pane{display:none;position:fixed;top:var(--top-h);right:0;bottom:0;width:min(var(--len-690),92vw);z-index:22;box-shadow:-20px 0 var(--len-50) var(--raw-color-000b);border-left:var(--len-1) solid var(--border-strong)}
+.detail-resize-hint{display:none}.detail-open-hint{display:inline-flex}.table-header,.request-row{grid-template-columns:var(--len-65) var(--len-106) minmax(var(--len-67),.8fr) var(--len-45) var(--len-67) var(--len-40) var(--len-45) minmax(var(--len-100),1fr)}
+.top-metric:nth-child(2){display:none}
+}
+@media(max-width:800px){:root{--top-h:var(--len-121);--sidebar-w:100%;--chart-h:var(--len-148)}.topbar{height:auto;min-height:var(--top-h);display:flex;flex-wrap:wrap;align-items:center;gap:0;padding:var(--len-9) var(--len-12)}.brand{flex:1 1 47%;height:var(--len-49)}.brand-description{display:none}.server-presence{border-right:0;min-width:0;flex:0 1 46%;justify-content:flex-end;padding-right:var(--len-2)}.top-metrics{height:var(--len-55);order:3;width:100%;flex:1 1 100%;border-top:var(--len-1) solid var(--border);overflow-x:auto;justify-content:space-between;scrollbar-width:none}.top-metric{padding:var(--len-7) var(--len-8);min-width:0;flex:1}.top-metric:last-child{padding:var(--len-7) var(--len-6);min-width:0}.top-metric:nth-child(2){display:flex}.top-metric-label{font-size:var(--len-9)}.top-metric-value{font-size:var(--len-15)}.top-metric-value small{font-size:var(--len-10)}
+.workspace{display:flex;flex-direction:column;height:auto;overflow:visible;min-height:0}.sidebar,.center{overflow:visible;width:100%}.sidebar{border-right:0;border-bottom:var(--len-1) solid var(--border)}
+.sidebar-group{padding:var(--len-14) var(--len-13)}.roots-header{position:static;padding:var(--len-12) var(--len-13)}.sidebar .roots-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.root-row{border-right:var(--len-1) solid var(--border)}
+.center-chart{padding:var(--len-16) var(--len-12) var(--len-12)}.chart-hint{display:none}.tabs-bar{padding:0 var(--len-12)}.tabs{gap:var(--len-14)}.tabs-context{display:none}.filters{padding:var(--len-10)}.filter-select{flex:1 1 var(--len-100);max-width:none}.filter-status{padding:var(--len-8) var(--len-10)}.busy-note{max-width:var(--len-185)}.status-action.novel{margin-left:0}
+.offline-band{top:0;position:fixed}.tools-content{padding:var(--len-15)}.stats-table{min-width:var(--len-770)}.log-rows{padding:var(--len-10)}.duration-legend{gap:var(--len-7)}
+}
+@media(max-width:480px){.sidebar .roots-list{grid-template-columns:1fr}.top-metric:nth-child(4){display:none}.top-metric:nth-child(5){display:none}.tab{font-size:var(--len-11)}.tabs{gap:var(--len-11)}.server-presence{font-size:var(--len-10)}.brand-word{font-size:var(--len-21)}.chart-legend{gap:var(--len-5) var(--len-9);margin-left:0}.chart-legend span{font-size:var(--len-9)}.chart-sub{font-size:var(--len-10)}.chart-title{font-size:var(--len-15)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+/* On a small screen the metrics are not lost: they scroll only inside the header. */
+@media (max-width:1150px){.top-metric:nth-child(2){display:flex}}
+@media (max-width:800px){.pane-queries{overflow-x:hidden}}
+@media (max-width:480px){.top-metric:nth-child(4),.top-metric:nth-child(5){display:flex}.top-metric{flex:0 0 var(--len-112)}.top-metrics{justify-content:flex-start}}
+
+/* Live page: states that the mock switched with radio inputs. */
+[hidden]{display:none!important}
+.tab-pane:not([hidden]){display:flex;flex-direction:column}
+.index-summary.index-running,.chart-empty,.empty-results{display:flex}
+.index-job{display:block}
+.detail-alt{display:block}
+.offline-band{display:block}
+.detail-pane:not([hidden]){display:block}
+.workspace.closed{grid-template-columns:var(--sidebar-w) minmax(0,1fr)}
+.topbar.offline .presence-dot{background:var(--error);box-shadow:0 0 0 var(--len-3) var(--error-surface)}
+.topbar.offline .presence-title{color:var(--error)}
+.tab[aria-selected=true]{border-bottom-color:var(--accent);color:var(--text)}
+.tool-other{--tool-color:var(--muted-soft)}
+.tool-mark.tool-other{background:var(--tool-color)}
+.table-header button.sorted.up::after{content:" ↑"}
+.request-row{cursor:pointer}
+/* Columns wide enough for the headers Found and Tokens with their sort marks. */
+.table-header,.request-row{grid-template-columns:var(--len-63) var(--len-112) minmax(var(--len-60),.7fr) var(--len-55) var(--len-74) var(--len-74) var(--len-74) minmax(var(--len-90),1.4fr)}
+.status-count{margin-left:auto}
+#fresh:not([hidden]) ~ .status-count{margin-left:0}
+.index-job .small-progress{background:var(--raw-color-34424a)}
+.index-job .small-progress>span{background:var(--tool-hybrid_search)}
+.index-meta .small-progress{background:var(--raw-color-34424a)}
+.index-meta .small-progress>span{background:var(--accent)}
+.stats-table td.zero{color:var(--muted)}
+.stats-table td.bad{color:var(--error)}
+.log-line.log-error{color:var(--raw-color-f7c6c6)}
+
+/* Each bar is clickable over the full height of the chart, so a short one is as easy to hit as a tall one. */
+.bars{grid-template-rows:minmax(0,1fr)}
+.bar{height:100%;background:none;opacity:1;filter:none}
+.bar i{display:block;position:absolute;left:0;right:0;bottom:0;height:var(--bar-h);background:var(--tool-color,var(--accent));opacity:.82}
+.bar:hover,.bar:focus-visible,.bar-selected{opacity:1;filter:none;box-shadow:none}
+.bar:hover i,.bar:focus-visible i,.bar-selected i{opacity:1;filter:brightness(1.2)}
+.bar-selected i{box-shadow:0 0 0 var(--len-1) var(--raw-color-e2edf5)}
+.bar-error{background:none}
+.bar-error i{background:var(--error);opacity:1}
+.tip{position:fixed;z-index:30;max-width:var(--len-430);background:var(--raw-color-263440);color:var(--text);border:var(--len-1) solid var(--border-strong);padding:var(--len-7) var(--len-10);font-size:var(--len-11);pointer-events:none;box-shadow:0 var(--len-5) var(--len-10) var(--raw-color-0008)}
+.tip .note{color:var(--muted)}
+.grip{position:fixed;top:var(--top-h);bottom:0;width:var(--len-10);margin-left:calc(var(--len-5) * -1);cursor:col-resize;z-index:8;touch-action:none}
+.grip:hover .detail-resize-hint,.grip.drag .detail-resize-hint{background:var(--accent)}
+.toast{position:fixed;right:var(--len-18);bottom:var(--len-18);z-index:40;background:var(--good-surface);border:var(--len-1) solid var(--good);color:var(--text);padding:var(--len-7) var(--len-12)}
+.code-sample code{display:block}
+.fold-body .inline-action{display:block;margin-bottom:var(--len-8);font-family:var(--font-ui)}
+.fold-text{margin:0;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.detail-query,.code-src,.fold-text{user-select:text}
+@media(max-width:1150px){.grip{display:none}}
+@media(max-width:800px){.pane-queries .request-list{max-height:70vh}.workspace.closed{display:flex}}
+</style>
+</head>
+<body>
+<header id="top" class="topbar">
+  <div class="brand"><div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></div><div><div class="brand-word">vec<span>grep</span></div><div class="brand-description">Local code search</div></div></div>
+  <div class="server-presence"><span class="presence-dot"></span><div><div id="presence" class="presence-title">Connecting</div><div class="presence-meta">Uptime <span id="uptime" class="tabular">—</span></div></div></div>
+  <div id="metrics" class="top-metrics"></div>
+</header>
+<div id="banner" class="offline-band" role="status" hidden><strong>No connection to the local server</strong><span id="banner-note"></span></div>
+<div id="workspace" class="workspace closed">
+  <aside class="sidebar" aria-label="Index and storage">
+    <section class="sidebar-group"><div class="section-kicker">Indexing <span id="roots-count" class="kicker-sub"></span></div><div id="queue"></div></section>
+    <section class="sidebar-group"><div class="section-kicker">Space <span class="kicker-sub">indexes on drive C:</span></div><div id="disk"></div></section>
+    <div class="roots-header"><div class="section-kicker">Roots <span id="roots-shown" class="kicker-sub"></span></div><div class="root-filter">Click a root to filter the requests</div></div>
+    <nav id="roots" class="roots-list" aria-label="Index roots"></nav>
+  </aside>
+  <main class="center">
+    <section class="center-chart" aria-labelledby="chart-title">
+      <div class="chart-header"><div><h1 class="chart-title" id="chart-title">Request stream</h1><div class="chart-sub">Last 200 · each bar is a request · height = duration</div></div><span class="chart-hint">Scale √t · s</span></div>
+      <div class="chart-area"><div id="y-axis" class="y-axis" aria-hidden="true"></div>
+        <div class="plot"><div id="strip" class="bars" aria-label="Requests over time"></div><div id="chart-empty" class="chart-empty" hidden>No requests yet. The chart fills after the first call.</div></div>
+        <div class="x-axis"><span>−200</span><span>−150</span><span>−100</span><span>−50</span><span>now</span></div>
+      </div>
+      <div id="legend" class="chart-legend"></div>
+    </section>
+    <div class="tabs-bar"><nav class="tabs" role="tablist" aria-label="Sections">
+      <button class="tab" role="tab" id="tab-calls" aria-selected="true">Requests</button>
+      <button class="tab" role="tab" id="tab-tools" aria-selected="false">By tool</button>
+      <button class="tab" role="tab" id="tab-log" aria-selected="false">Server log</button>
+    </nav><span class="tabs-context">Auto refresh · 1 s</span></div>
+    <section id="pane-calls" class="tab-pane pane-queries" aria-label="Requests">
+      <div class="filters">
+        <div class="search-holder"><input id="f-text" class="filter-input" type="search" placeholder="Search requests  ( / )" aria-label="Search requests"></div>
+        <select id="f-tool" class="filter-select" aria-label="Tool"></select>
+        <select id="f-root" class="filter-select" aria-label="Root"></select>
+        <label class="filter-chip"><input id="f-slow" type="checkbox">over 1 s</label>
+        <label class="filter-chip"><input id="f-err" type="checkbox">errors</label>
+      </div>
+      <div class="filter-status"><span id="running" class="busy-note" hidden></span><button id="fresh" type="button" class="status-action novel" hidden></button><button id="reset" type="button" class="status-action" hidden>Reset filters</button><span id="shown" class="status-count tabular"></span></div>
+      <div id="scroller" class="request-list" aria-label="Recent requests"><div id="heads" class="table-header"></div><div id="calls"></div></div>
+      <div class="request-footer"><span>While the pointer is over the table, new rows wait behind the Show link</span><span>History limit: <span class="tabular">300</span></span></div>
+    </section>
+    <section id="pane-tools" class="tab-pane pane-tools" aria-label="By tool" hidden><div class="tools-scroll"><div id="tools" class="tools-content"></div></div></section>
+    <section id="pane-log" class="tab-pane pane-log" aria-label="Server log" hidden>
+      <div class="log-toolbar"><div><strong>Server log</strong></div><label><input id="f-home" type="checkbox"> show folder walks</label></div>
+      <div id="logbox" class="log-scroll"><div id="log" class="log-rows"></div></div>
+    </section>
+  </main>
+  <aside id="detail" class="detail-pane" aria-label="Request details" hidden></aside>
+</div>
+<div id="grip" class="grip" hidden><div class="detail-resize-hint" aria-hidden="true"></div></div>
+<div id="tip" class="tip" hidden></div>
+<div id="toast" class="toast" hidden role="status"></div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+// Every value goes in through text nodes and attributes: answers hold arbitrary source text.
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v);
+  }
+  for (const kid of kids.flat(Infinity)) if (kid !== null && kid !== undefined && kid !== false) el.append(kid);
+  return el;
+}
+const fill = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false));
+
+// Updates the existing nodes in place instead of replacing them: hover, focus, a click in progress and selected text
+// all survive a refresh. Children with data-key keep their node when they move.
+function morph(parent, next) {
+  next = next.flat(Infinity).filter(n => n !== null && n !== undefined && n !== false).map(n => n instanceof Node ? n : document.createTextNode(String(n)));
+  const byKey = new Map();
+  for (const n of parent.childNodes) if (n.dataset?.key) byKey.set(n.dataset.key, n);
+  let cursor = parent.firstChild;
+  for (const fresh of next) {
+    const key = fresh.dataset?.key;
+    let cur = null;
+    if (key) cur = byKey.get(key) || null;
+    else if (cursor && !cursor.dataset?.key && cursor.nodeType === fresh.nodeType && cursor.nodeName === fresh.nodeName) cur = cursor;
+    if (!cur) { parent.insertBefore(fresh, cursor); continue; }
+    patch(cur, fresh);
+    if (cur === cursor) cursor = cursor.nextSibling; else parent.insertBefore(cur, cursor);
+  }
+  while (cursor) { const after = cursor.nextSibling; cursor.remove(); cursor = after; }
+}
+function patch(a, b) {
+  if (a.nodeType === 3) { if (a.data !== b.data) a.data = b.data; return; }
+  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+  for (const { name, value } of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+  morph(a, [...b.childNodes]);
+}
+
+const size = n => {
+  if (n === null || n === undefined) return "counting";
+  for (const [limit, unit] of [[2**30, "GB"], [2**20, "MB"], [2**10, "KB"]]) if (n >= limit) return (n / limit).toFixed(1) + " " + unit;
+  return Math.round(n) + " B";
+};
+const sizeParts = n => { const s = size(n), at = s.lastIndexOf(" "); return [s.slice(0, at), s.slice(at + 1)]; };
+const secs = s => s.toFixed(2) + " s";
+const span = s => { s = Math.max(0, Math.floor(s)); return s < 60 ? s + " s" : s < 3600 ? Math.floor(s / 60) + " min " + (s % 60) + " s" : s < 86400 ? Math.floor(s / 3600) + " h " + Math.floor(s % 3600 / 60) + " min" : Math.floor(s / 86400) + " d " + Math.floor(s % 86400 / 3600) + " h"; };
+const clock = t => new Date(t * 1000).toLocaleTimeString("en-GB");
+const count = n => n.toLocaleString("en-GB");
+const tokens = chars => "≈" + count(Math.round(chars / 4));
+const pct = (a, b) => (b > 0 ? Math.min(100, a / b * 100) : 0);
+const pctText = v => v.toFixed(1) + "%";
+// Roots and jobs carry unique names from the server (web\src and api\src, not two src).
+const normPath = p => p.replace(/\//g, "\\").replace(/\\+$/, "").toLowerCase();
+const rootName = p => { const hit = data && [...data.roots, ...data.jobs].find(r => r.name && normPath(r.root) === normPath(p)); return hit ? hit.name : p.split(/[\\/]/).at(-1); };
+const JOB_PHASES = { walk: "walking the tree", link: "linking calls", write: "writing graph.json" };
+const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+const bar = (done, total) => h("div", { class: "small-progress" }, h("span", { style: `--progress:${pct(done, total)}%` }));
+
+const KNOWN = ["search_code", "hybrid_search", "find_uses", "search_graph", "graph_neighbors", "get_index_status"];
+const toolClass = tool => KNOWN.includes(tool) ? "tool-" + tool : "tool-other";
+const mark = tool => h("i", { class: "tool-mark " + toolClass(tool) });
+const STEPS = { wait: ["Waiting for indexing", "var(--raw-color-6e8293)"], embed: ["Query vector", "var(--raw-color-7e9dc4)"], retrieve: ["Index lookup", "var(--raw-color-b9a9ee)"] };
+const COLUMNS = [["at", "Time"], ["tool", "Tool"], ["root", "Root"], ["seconds", "Sec."], ["read", "Read"], ["hits", "Found"], ["chars", "Tokens"], ["query", "Query"]];
+
+let data = null, online = false, tab = store.get("vg-tab") || "calls";
+let selected = null, sort = { key: "at", dir: -1 }, listed = [], heldMax = null, overTable = false, overStrip = false;
+const details = new Map();
+
+function renderSide() {
+  const left = data.roots.reduce((a, r) => a + r.pending + r.batch_left, 0), done = data.roots.reduce((a, r) => a + r.wave_done, 0);
+  const job = data.jobs[0], p = data.pass, home = data.home, q = [];
+  $("roots-count").textContent = `${data.roots.length} roots`;
+  if (left || job) {
+    const current = data.roots.find(r => r.current)?.current || job?.current || "";
+    q.push(h("div", { class: "index-summary index-running" }, h("span", { class: "index-icon", "aria-hidden": "true" }, "↻"),
+      h("div", { style: "flex:1;min-width:0" },
+        h("div", { class: "index-title" }, left ? `Indexing: ${count(left)} file(s) queued` : `${job.kind}: ${rootName(job.root)}`),
+        h("div", { class: "index-sub ellipsis", title: current }, current || "Preparing"),
+        left ? bar(done, done + left) : bar(job.done, job.total))));
+  } else q.push(h("div", { class: "index-summary index-idle" }, h("span", { class: "index-icon", "aria-hidden": "true" }, "✓"), h("div", null, h("div", { class: "index-title" }, "Index up to date"), h("div", { class: "index-sub" }, "Queue empty, no active jobs"))));
+  for (const j of data.jobs) {
+    const spent = data.now - j.started;
+    q.push(h("div", { class: "index-job", "data-key": j.kind + j.root }, h("div", { class: "index-job-line" }, h("span", { class: "index-job-label" }, rootName(j.root)), h("span", { class: "tabular", style: "color:var(--warn)" }, `${count(j.done)} of ${count(j.total)}`)),
+      bar(j.done, j.total),
+      h("div", { class: "index-job-muted" }, j.phase ? `${JOB_PHASES[j.phase] || j.phase}, ${span(spent)}` : `${j.kind}` + (j.kind === "index_graph" ? "" : `, changed ${count(j.changed)}, chunks ${count(j.chunks)}`) + `, elapsed ${span(spent)}` + (j.done && j.done < j.total ? `, about ${span(spent * (j.total - j.done) / j.done)} left` : ""))));
+  }
+  const last = Math.max(0, ...data.roots.map(r => r.last_pass_at || 0)), rows = [];
+  const row = (key, label, value) => h("div", { class: "index-meta-row", "data-key": key }, h("span", null, label), h("strong", { class: "tabular" }, value));
+  if (p.total) rows.push(row("pass", `Check: ${rootName(p.root)}`, `${p.done + 1} of ${p.total}`), h("div", { "data-key": "pass-bar" }, bar(p.done, p.total)));
+  else if (p.next_at) rows.push(row("next", "Next check", `in ${span(p.next_at - data.now)}`));
+  rows.push(row("sweep", "Auto compaction", home.total ? `folder ${home.done} of ${home.total}` : "On"));
+  if (last) rows.push(row("last", "Last scan", clock(last)));
+  q.push(h("div", { class: "index-meta" }, rows));
+  morph($("queue"), q);
+
+  const used = data.disk_total - data.disk_free, usedPct = pct(used, data.disk_total), [num, unit] = sizeParts(home.bytes ?? 0);
+  morph($("disk"), [
+    h("div", { class: "storage-head" }, h("div", { class: "storage-big tabular" }, home.bytes === null ? "counting" : [num + " ", h("small", null, unit)]), h("span", { class: "storage-label" }, "used by indexes")),
+    h("div", { class: "disk-labels" }, h("span", null, "Drive C: ", h("b", null, `${size(data.disk_free)} free`)), h("span", { class: "tabular" }, `of ${size(data.disk_total)}`)),
+    h("div", { class: "disk-bar", role: "img", "aria-label": `Drive C: ${pctText(usedPct)} used` }, h("div", { class: "disk-used", style: `width:${usedPct}%` })),
+    h("div", { class: "disk-detail" }, h("span", null, `Used ${pctText(usedPct)}`), h("span", null, `Free ${pctText(100 - usedPct)}`)),
+    h("div", { class: "disk-gain" }, "Compaction freed ", h("b", { class: "tabular" }, size(home.freed)), " since the server started")]);
+
+  const biggest = Math.max(1, ...Object.values(home.roots)), active = $("f-root").value;
+  $("roots-shown").textContent = active ? "filter on" : `${data.roots.length} / ${data.roots.length}`;
+  morph($("roots"), [...data.roots].sort((a, b) => (home.roots[b.root] || 0) - (home.roots[a.root] || 0)).map(r => {
+    const queued = r.pending + r.batch_left, bytes = home.roots[r.root], name = r.name || r.root.split(/[\\/]/).at(-1);
+    const phase = { scan: "scan", index: "indexing", compact: "compaction" }[r.phase];
+    return h("button", { class: "root-row" + (active === name ? " is-selected" : ""), type: "button", "data-key": r.root, "data-root": name, title: `Show the requests of this root\n${r.root}\nIndexed since start: ${r.written}, removed: ${r.dropped}, empty files: ${r.empty}\nLast check: ${r.last_pass || "none yet"}` },
+      h("span", { class: "root-row-top" }, h("span", { class: "root-icon", "aria-hidden": "true" }, "▣"), h("span", { class: "root-name" }, rootName(r.root)),
+        phase && h("span", { class: "root-mini-state" }, phase),
+        queued > 0 && h("span", { class: "root-mini-state root-mini-state--warning" }, `queued ${queued}`),
+        r.errors > 0 && h("span", { class: "root-mini-state root-mini-state--error" }, `errors ${r.errors}`)),
+      h("span", { class: "root-row-bottom" }, h("span", { class: "tabular" }, `${count(r.files)} files`), h("span", { class: "tabular" }, bytes === undefined ? "…" : size(bytes))),
+      h("span", { class: "root-meter" }, h("span", { style: `--meter:${(bytes || 0) / biggest * 100}%` })));
+  }));
+}
+
+function renderTop() {
+  $("top").classList.toggle("offline", !online);
+  $("presence").textContent = online ? "Server running" : "No connection";
+  $("uptime").textContent = span(data.now - data.boot);
+  const t = Object.values(data.tools), n = t.reduce((a, x) => a + x.calls, 0), e = t.reduce((a, x) => a + x.errors, 0), s = t.reduce((a, x) => a + x.seconds, 0);
+  const metric = (label, value, unit, cls) => h("div", { class: "top-metric" }, h("span", { class: "top-metric-label" }, label), h("span", { class: "top-metric-value tabular" + (cls ? " " + cls : "") }, value, unit ? " " : null, unit ? h("small", null, unit) : null));
+  const [num, unit] = sizeParts(data.io_read);
+  morph($("metrics"), [metric("Total requests", count(n)), metric("Active now", String(data.active.length)), metric("Mean time", n ? (s / n).toFixed(2) : "—", n ? "s" : null), metric("Errors", count(e), null, e ? "negative" : null), metric("Read by server", num, unit)]);
+}
+
+const SCALE = [1, 4, 9, 16, 25, 36, 64, 100, 225, 400, 900];
+const axisNumber = t => (t === 0 ? "0" : t >= 10 ? String(Math.round(t)) : String(+t.toFixed(t >= 1 ? 1 : 2)));
+function renderStrip() {
+  if (overStrip) return;   // the bars stay put under the pointer
+  const calls = data.calls.slice(-200), most = Math.max(0.001, ...calls.map(c => c.seconds));
+  const top = SCALE.find(v => most <= v) ?? Math.ceil(Math.sqrt(most)) ** 2;
+  morph($("y-axis"), [1, .75, .5, .25, 0].map(f => h("span", { class: "y-axis-label" }, axisNumber(top * f * f))));
+  $("chart-empty").hidden = calls.length > 0;
+  morph($("strip"), calls.map((c, i) => h("button", {
+    type: "button", "data-key": c.id, "data-id": c.id, class: `bar ${toolClass(c.tool)}${c.ok ? "" : " bar-error"}${c.id === selected ? " bar-selected" : ""}`,
+    style: `--bar-h:${Math.max(3, Math.sqrt(c.seconds / top) * 100)}%;grid-column:${201 - calls.length + i};grid-row:1`, "aria-label": `${c.tool}, ${secs(c.seconds)}`,
+  }, h("i"))));
+}
+
+function options(sel, values, label) {
+  const want = [label, ...values].join("|");
+  if (sel.dataset.v === want) return;
+  const cur = sel.value; sel.dataset.v = want;
+  sel.replaceChildren(h("option", { value: "" }, label), ...values.map(v => h("option", { value: v }, v)));
+  sel.value = values.includes(cur) ? cur : "";
+}
+
+const filtersOn = () => $("f-text").value || $("f-tool").value || $("f-root").value || $("f-slow").checked || $("f-err").checked;
+function filtered() {
+  const text = $("f-text").value.toLowerCase(), tool = $("f-tool").value, root = $("f-root").value;
+  const list = data.calls.filter(c => (!text || (c.query + " " + c.tool + " " + c.root).toLowerCase().includes(text)) && (!tool || c.tool === tool) && (!root || c.root === root) && (!$("f-slow").checked || c.seconds > 1) && (!$("f-err").checked || !c.ok));
+  const { key, dir } = sort;
+  return list.sort((a, b) => (a[key] < b[key] ? -1 : a[key] > b[key] ? 1 : 0) * dir || b.id - a.id);
+}
+
+function renderHeads() {
+  morph($("heads"), COLUMNS.map(([key, label]) => h("button", { type: "button", "data-key": key, "data-sort": key, class: sort.key === key ? (sort.dir < 0 ? "sorted" : "sorted up") : null, title: "Sort", "aria-sort": sort.key === key ? (sort.dir < 0 ? "descending" : "ascending") : null }, label)));
+}
+
+function renderCalls() {
+  options($("f-tool"), [...new Set(data.calls.map(c => c.tool))].sort(), "All tools");
+  options($("f-root"), [...new Set(data.calls.map(c => c.root).filter(Boolean))].sort(), "All roots");
+  renderHeads();
+  const all = filtered(), scroller = $("scroller");
+  // While the pointer is on the table or it is scrolled down, new requests wait behind a link: rows never jump under a click.
+  const hold = overTable || scroller.scrollTop > 4;
+  if (!hold) heldMax = null; else if (heldMax === null) heldMax = listed.reduce((a, c) => Math.max(a, c.id), 0);
+  listed = heldMax === null ? all : all.filter(c => c.id <= heldMax);
+  const waiting = all.length - listed.length;
+  $("fresh").hidden = !waiting; $("fresh").textContent = `New requests: ${waiting}. Show`;
+  $("reset").hidden = !filtersOn();
+  $("shown").textContent = `Shown ${count(listed.length)} of ${count(data.calls.length)}`;
+  const run = $("running");
+  run.hidden = !data.active.length;
+  if (data.active.length) { run.title = data.active.map(a => `${a.tool} ${a.query}`).join("\n"); morph(run, [h("i", { class: "busy-icon" }), ` Running ${data.active.length}: `, h("span", { class: "mono" }, data.active[0].tool), " " + data.active[0].query]); }
+
+  morph($("calls"), listed.length ? listed.map(c => h("div", { "data-key": c.id, "data-id": c.id, role: "row", class: "request-row" + (c.id === selected ? " is-selected" : "") + (c.ok ? "" : " is-error"), tabindex: "0", "aria-selected": c.id === selected ? "true" : null },
+    h("span", { class: "cell time tabular" }, clock(c.at)),
+    h("span", { class: "cell tool" }, mark(c.tool), h("span", { class: "ellipsis" }, c.tool)),
+    h("span", { class: "cell root-cell ellipsis" }, c.root),
+    h("span", { class: "cell sec tabular" + (c.seconds > 5 ? " slow-error" : c.seconds > 1 ? " slow-warning" : "") }, c.seconds.toFixed(2)),
+    h("span", { class: "cell read tabular" }, size(c.read)),
+    h("span", { class: "cell count tabular" }, c.ok ? count(c.hits) : "—"),
+    h("span", { class: "cell token tabular" }, tokens(c.chars)),
+    h("span", { class: "cell query ellipsis", title: c.query }, c.ok ? null : h("span", { class: "error-icon", title: "Server error" }, "!"), c.query))) :
+    [h("div", { "data-key": "none", class: "empty-results" }, h("div", { class: "empty-mark" }, data.calls.length ? "⌕" : "⌁"), h("h3", null, data.calls.length ? "Nothing found" : "No requests yet"), h("p", null, data.calls.length ? "No request matches the chosen filters." : "They appear here as soon as a search is called."))]);
+}
+
+function renderTools() {
+  const rows = Object.entries(data.tools).sort((a, b) => b[1].calls - a[1].calls).map(([name, t]) => h("tr", { "data-key": name },
+    h("td", null, h("span", { class: "tool-label" }, mark(name), name)), h("td", { class: "tabular" }, count(t.calls)), h("td", { class: "tabular " + (t.errors ? "bad" : "zero") }, t.errors), h("td", { class: "tabular" }, secs(t.seconds / t.calls)), h("td", { class: "tabular" }, secs(t.max)), h("td", { class: "tabular" }, span(t.seconds)), h("td", { class: "tabular" }, size(t.read)), h("td", { class: "tabular" }, size(t.read / t.calls)), h("td", { class: "tabular" }, size(t.wrote))));
+  const heads = ["Tool", "Calls", "Errors", "Mean", "Max", "Total time", "Read", "Per call", "Written"];
+  morph($("tools"), [
+    h("h2", { class: "subsection-title" }, "Statistics by tool"), h("p", { class: "subsection-sub" }, "All requests since the server started"),
+    h("div", { class: "stats-box" }, h("table", { class: "stats-table" }, h("thead", null, h("tr", null, heads.map(x => h("th", null, x)))), h("tbody", null, rows.length ? rows : h("tr", null, h("td", { colspan: "9" }, "No calls yet."))))),
+    h("h2", { class: "subsection-title" }, "Index folders"), h("p", { class: "subsection-sub" }, "The largest folders in the store"),
+    h("div", { class: "stats-box" }, h("table", { class: "stats-table folder-table" }, h("thead", null, h("tr", null, ["Size", "Folder", "Root"].map(x => h("th", null, x)))), h("tbody", null, data.home.folders.map(f => h("tr", { "data-key": f.name }, h("td", { class: "tabular" }, size(f.bytes)), h("td", { class: "mono" }, f.name), h("td", { class: "path" }, f.root || "no root"))))))]);
+}
+
+function renderLog() {
+  const box = $("logbox"), stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+  const lines = data.events.filter(e => $("f-home").checked || !e.text.startsWith("home "));
+  morph($("log"), lines.map(e => h("div", { "data-key": e.at + e.text, class: "log-line" + (/failed|error/i.test(e.text) ? " log-error" : "") }, h("span", { class: "log-time" }, clock(e.at)), h("span", { class: "log-msg" }, e.text))));
+  if (stick) box.scrollTop = box.scrollHeight;
+}
+
+function render() {
+  if (!data) return;
+  renderTop(); renderSide(); renderStrip();
+  if (tab === "calls") renderCalls(); else if (tab === "tools") renderTools(); else renderLog();
+}
+
+// ----- request panel -----
+function parseHits(tool, text) {
+  if (tool === "find_uses") return text.split("\n").map(l => /^(.+?):(\d+): (.*)$/.exec(l)).filter(Boolean).map(m => ({ file: m[1], line: +m[2], text: m[3] }));
+  const hits = []; let cur = null;
+  for (const line of text.split("\n")) {
+    const m = /^\[(\d+)\] (.+?):(\d+)-(\d+) \((.+?)\)(.*)$/.exec(line);
+    if (m) { cur = { n: m[1], file: m[2], start: +m[3], end: +m[4], score: m[5], stale: m[6].trim(), code: [] }; hits.push(cur); }
+    else if (cur) cur.code.push(line);
+  }
+  for (const x of hits) while (x.code.length && !x.code.at(-1).trim()) x.code.pop();
+  return hits;
+}
+function termsOf(d) {
+  const words = d.tool === "find_uses" ? (d.args.texts || []) : String(d.args?.query || "").split(/\s+/).filter(w => w.length > 2);
+  return words.length ? new RegExp("(" + words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "gi") : null;
+}
+function marked(text, terms) {
+  if (!terms) return [text];
+  return text.split(terms).map((part, i) => i % 2 ? h("span", { class: "code-match" }, part) : part).filter(p => p !== "");
+}
+function toast(text) { const t = $("toast"); t.textContent = text; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 1300); }
+function copy(text, what) { navigator.clipboard.writeText(text).then(() => toast(what + " copied"), () => toast("The browser denied clipboard access")); }
+const fullPath = (d, file, line) => (d.args?.path ? d.args.path.replace(/[\\/]$/, "") + "\\" : "") + file.replaceAll("/", "\\") + ":" + line;
+const codeLine = (number, text, terms) => h("span", { class: "code-line" }, h("span", { class: "code-number" }, number), h("span", { class: "code-src" }, marked(text, terms)));
+
+function hitsSection(d) {
+  const hits = parseHits(d.tool, d.result), terms = termsOf(d);
+  if (!hits.length) return null;
+  const copyBtn = (file, line) => h("button", { class: "result-copy", type: "button", onclick: e => { e.preventDefault(); e.stopPropagation(); copy(fullPath(d, file, line), "Path"); } }, "Copy path");
+  const toggleAll = open => document.querySelectorAll("#detail .result-item").forEach(x => x.open = open);
+  const head = title => h("div", { class: "results-heading" }, h("h3", { class: "tabular" }, title), h("div", { class: "results-actions" }, h("button", { class: "inline-action", type: "button", onclick: () => toggleAll(true) }, "Expand all"), h("button", { class: "inline-action", type: "button", onclick: () => toggleAll(false) }, "Collapse all")));
+  const item = (open, path, score, btn, code) => h("details", { class: "result-item", open: open ? "" : null }, h("summary", null, h("span", { class: "result-caret" }, "▶"), h("span", { class: "result-pathblock" }, h("span", { class: "result-path" }, path), h("span", { class: "result-score" }, score)), btn), h("pre", { class: "code-sample" }, h("code", null, code)));
+  if (d.tool === "find_uses") {
+    const files = new Map();
+    for (const x of hits) (files.get(x.file) || files.set(x.file, []).get(x.file)).push(x);
+    return h("section", { class: "detail-section" }, head(`Found: ${count(hits.length)} lines in ${count(files.size)} files`),
+      [...files].map(([file, lines], i) => item(i < 8, file, `lines in file: ${lines.length}`, copyBtn(file, lines[0].line), lines.map(x => codeLine(x.line, x.text, terms)))));
+  }
+  return h("section", { class: "detail-section" }, head(`Found: ${count(hits.length)}`),
+    hits.map((x, i) => item(i < 3, `${x.file}:${x.start}–${x.end}`, x.score + (x.stale ? ", file changed" : ""), copyBtn(x.file, x.start), x.code.map((line, k) => codeLine(x.start + k, line, terms)))));
+}
+
+function notice(kind, sign, title, text, action) {
+  return h("div", { class: "detail-alt " + kind, role: kind === "error" ? "alert" : "status" }, h("div", { class: "detail-alt-head" }, h("span", null, sign), " " + title), text && h("p", null, text), action);
+}
+const clockMs = t => clock(t) + "." + String(Math.floor(t * 1000) % 1000).padStart(3, "0");
+
+function renderPanel(d, firstPaint, state) {
+  const box = $("detail"), place = d.root || "no root";
+  const steps = d.steps || {}, known = Object.values(steps).reduce((a, x) => a + x, 0);
+  const parts = [...Object.entries(steps).map(([k, v]) => [...(STEPS[k] || [k, "var(--raw-color-cbad73)"]), v]), ["Other", "var(--raw-color-93bbb0)", Math.max(0, d.seconds - known)]].filter(p => p[2] >= d.seconds * .005);
+  const query = d.args?.query || (d.args?.texts || []).join(" | ") || d.query;
+  const answer = d.result !== undefined, hits = answer && d.ok ? hitsSection(d) : null;
+  const scroll = box.scrollTop;
+  const fact = (label, value, cls, tip) => h("div", { title: tip }, h("dt", { class: "fact-label" }, label), h("dd", { class: "fact-value tabular" + (cls ? " " + cls : ""), style: "margin:0" }, value));
+  const fold = (title, open, ...body) => h("details", { class: "fold-section", open: open ? "" : null }, h("summary", null, title), h("div", { class: "fold-body" }, body));
+  const firstLine = answer ? d.result.split("\n").find(l => l.trim()) || "Empty answer" : "";
+  fill(box,
+    h("div", { class: "detail-top" },
+      h("div", { class: "detail-topline" },
+        h("div", { class: "detail-heading" }, h("div", { class: "detail-tool" }, mark(d.tool), h("span", null, d.tool)), h("div", { class: "detail-root" }, `${place} · request #${d.id}`)),
+        h("div", { class: "detail-actions" }, h("button", { class: "icon-button", type: "button", onclick: () => step(-1), "aria-label": "Previous request" }, "▴"), h("button", { class: "icon-button", type: "button", onclick: () => step(1), "aria-label": "Next request" }, "▾"), h("button", { class: "icon-button", type: "button", onclick: closePanel }, "Close ×"))),
+      h("div", { class: "detail-shortcut" }, "Move between requests: ", h("kbd", null, "↑"), " ", h("kbd", null, "↓"), " · Close: ", h("kbd", null, "Esc"))),
+    h("section", { class: "detail-section" },
+      h("div", { class: "detail-label" }, h("span", null, "Query text"), query && h("button", { class: "inline-action", type: "button", onclick: () => copy(query, "Query") }, "Copy query")),
+      h("p", { class: "detail-query" }, query || "No query text"),
+      h("dl", { class: "facts" },
+        fact("Took", secs(d.seconds), d.seconds > 1 ? "highlight" : null),
+        fact("Read", size(d.read), null, "Counted for the whole server, so it includes parallel work"),
+        fact("Written", size(d.wrote)),
+        fact(d.tool === "find_uses" ? "Lines" : "Results", d.ok ? count(d.hits) : "error"),
+        fact("Answer in tokens", tokens(d.chars)),
+        fact("Called at", clockMs(d.at), "fact-value-small"))),
+    h("section", { class: "detail-section" },
+      h("div", { class: "breakdown-title" }, h("strong", null, "Where the time went"), h("span", { class: "tabular" }, "Total " + secs(d.seconds))),
+      h("div", { class: "duration-bar" }, parts.map(p => h("i", { style: `width:${p[2] / Math.max(d.seconds, .001) * 100}%;background:${p[1]}`, title: `${p[0]}: ${secs(p[2])}` }))),
+      h("div", { class: "duration-legend" }, parts.map(p => h("div", { class: "duration-key" }, h("i", { style: `background:${p[1]}` }), h("span", null, p[0]), h("strong", { class: "tabular" }, secs(p[2])))))),
+    state === "gone" ? notice("removed", "○", "Request already removed", "The server keeps the last 300 requests; this one has left the history.", h("button", { class: "icon-button", type: "button", onclick: closePanel }, "Back to the list")) :
+    state === "failed" ? notice("error", "!", "Could not get the answer", "The server does not answer. Open the request again once the connection is back.") :
+    !answer ? h("div", { class: "detail-alt loading", role: "status" }, h("div", { class: "detail-alt-head" }, h("span", null, "◌"), " Fetching the full answer…"), h("p", null, "The main facts are shown; the code fragments are loading."), h("div", { class: "skeleton" }), h("div", { class: "skeleton" }), h("div", { class: "skeleton" })) :
+    [hits,
+      !d.ok && notice("error", "!", "The server returned an error", firstLine, h("button", { class: "icon-button", type: "button", onclick: () => copy(d.result, "Error text") }, "Copy error")),
+      fold("Full answer" + (d.truncated ? ` (first 64 KB of ${count(d.chars)} characters)` : ""), !hits && d.ok, h("button", { class: "inline-action", type: "button", onclick: () => copy(d.result, "Answer") }, "Copy answer"), h("pre", { class: "fold-text" }, d.result || "Empty answer")),
+      d.args && fold("Call arguments", false, h("pre", { class: "fold-text" }, JSON.stringify(d.args, null, 2)))]);
+  box.scrollTop = firstPaint ? 0 : scroll;
+}
+
+function placeGrip() {
+  const grip = $("grip"), open = !$("detail").hidden && innerWidth > 1150;
+  grip.hidden = !open;
+  if (open) grip.style.left = $("detail").getBoundingClientRect().left + "px";
+}
+function layoutPanel() {
+  const open = selected !== null && tab === "calls";
+  $("detail").hidden = !open;
+  $("workspace").classList.toggle("closed", !open);
+  placeGrip();
+}
+
+async function openCall(id) {
+  // The panel and the selection change on the click itself; the answer text follows from the server.
+  const entry = data.calls.find(c => c.id === id);
+  if (!entry) return;
+  selected = id;
+  layoutPanel();
+  render();
+  const cached = details.get(id);
+  renderPanel(cached || entry, true);
+  if (cached) return;
+  try {
+    const reply = await fetch("/call/" + id);
+    const d = await reply.json();
+    if (d.error) { if (selected === id) renderPanel(entry, false, "gone"); return; }
+    details.set(id, d);
+    if (details.size > 300) details.delete(details.keys().next().value);
+    if (selected === id) renderPanel(d, false);
+  } catch { if (selected === id) renderPanel(entry, false, "failed"); }
+}
+function closePanel() { selected = null; layoutPanel(); render(); }
+function step(by) {
+  if (!listed.length) return;
+  const at = listed.findIndex(c => c.id === selected);
+  const next = listed[Math.min(listed.length - 1, Math.max(0, at < 0 ? 0 : at + by))];
+  openCall(next.id).then(() => { document.querySelector(`#calls [data-id="${next.id}"]`)?.scrollIntoView({ block: "nearest" }); });
+}
+
+// ----- input -----
+morph($("legend"), [...KNOWN.map(t => h("span", null, mark(t), t)), h("span", { class: "legend-error" }, h("i", { class: "tool-mark" }), "error")]);
+$("calls").addEventListener("click", e => {
+  const row = e.target.closest("[data-id]");
+  if (row) { if (getSelection().toString()) return; openCall(+row.dataset.id); }
+});
+$("calls").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("[data-id]")) openCall(+e.target.dataset.id); });
+$("heads").addEventListener("click", e => {
+  const b = e.target.closest("[data-sort]");
+  if (!b) return;
+  sort = sort.key === b.dataset.sort ? { key: sort.key, dir: -sort.dir } : { key: b.dataset.sort, dir: ["at", "seconds", "read", "hits", "chars"].includes(b.dataset.sort) ? -1 : 1 };
+  render();
+});
+$("roots").addEventListener("click", e => { const b = e.target.closest("[data-root]"); if (b) { const sel = $("f-root"); sel.value = sel.value === b.dataset.root ? "" : b.dataset.root; if (tab !== "calls") showTab("calls"); render(); } });
+$("scroller").addEventListener("pointerenter", () => overTable = true);
+$("scroller").addEventListener("pointerleave", () => { overTable = false; render(); });
+$("scroller").addEventListener("scroll", () => { if ($("scroller").scrollTop <= 4 && !overTable && data) render(); }, { passive: true });
+$("fresh").addEventListener("click", () => { heldMax = data.calls.at(-1)?.id ?? 0; $("scroller").scrollTop = 0; render(); });
+$("reset").addEventListener("click", () => { $("f-text").value = ""; $("f-tool").value = ""; $("f-root").value = ""; $("f-slow").checked = false; $("f-err").checked = false; render(); });
+
+const strip = $("strip"), tip = $("tip");
+strip.addEventListener("pointerenter", () => overStrip = true);
+strip.addEventListener("pointerleave", () => { overStrip = false; tip.hidden = true; render(); });
+strip.addEventListener("pointermove", e => {
+  const b = e.target.closest("button[data-id]"), c = b && data.calls.find(x => x.id === +b.dataset.id);
+  if (!c) { tip.hidden = true; return; }
+  fill(tip, h("div", null, c.tool, `, ${c.root}, ${clock(c.at)}`), h("div", { class: "tabular" }, `${secs(c.seconds)}, read ${size(c.read)}, found ${count(c.hits)}`), h("div", { class: "note" }, c.query.slice(0, 160)));
+  tip.hidden = false;
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px";
+  tip.style.top = (e.clientY + 18) + "px";
+});
+strip.addEventListener("click", e => { const b = e.target.closest("button[data-id]"); if (b) openCall(+b.dataset.id); });
+
+function showTab(name) {
+  tab = name; store.set("vg-tab", name);
+  for (const other of ["calls", "tools", "log"]) { $("tab-" + other).setAttribute("aria-selected", other === name); $("pane-" + other).hidden = other !== name; }
+  layoutPanel();
+  render();
+}
+for (const name of ["calls", "tools", "log"]) $("tab-" + name).addEventListener("click", () => showTab(name));
+for (const id of ["f-text", "f-tool", "f-root", "f-slow", "f-err", "f-home"]) $(id).addEventListener("input", render);
+
+document.addEventListener("keydown", e => {
+  const typing = e.target.matches("input,select,textarea");
+  if (e.key === "Escape") { if (typing) e.target.blur(); else if (selected !== null) closePanel(); return; }
+  if (typing || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.key === "/") { e.preventDefault(); $("f-text").focus(); }
+  else if (tab === "calls" && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); step(e.key === "ArrowDown" ? 1 : -1); }
+});
+
+// The panel edge can be dragged; its width is remembered.
+const grip = $("grip");
+const width = store.get("vg-detail-w");
+if (width) $("workspace").style.setProperty("--detail-w", width);
+grip.addEventListener("pointerdown", e => { grip.setPointerCapture(e.pointerId); grip.classList.add("drag"); });
+grip.addEventListener("pointermove", e => {
+  if (!grip.classList.contains("drag")) return;
+  const w = Math.min(innerWidth - 700, Math.max(380, innerWidth - e.clientX)) + "px";
+  $("workspace").style.setProperty("--detail-w", w); placeGrip();
+});
+grip.addEventListener("pointerup", () => { grip.classList.remove("drag"); store.set("vg-detail-w", $("workspace").style.getPropertyValue("--detail-w")); });
+addEventListener("resize", placeGrip);
+
+let lastSeen = null;
+async function tick() {
+  if (!document.hidden) {
+    try {
+      const reply = await fetch("/stats?full=1");
+      data = await reply.json(); online = true; lastSeen = new Date();
+      $("banner").hidden = true;
+    } catch {
+      online = false; $("banner").hidden = false;
+      $("banner-note").textContent = "Reconnecting. The last data received stays on screen" + (lastSeen ? `, received at ${lastSeen.toLocaleTimeString("en-GB")}` : "");
+    }
+    render();
+  }
+  setTimeout(tick, 1000);
+}
+showTab(tab);
+tick();
+</script>
+</body>
+</html>
